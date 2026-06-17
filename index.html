@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xartoonic Calculator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap');
+
+    :root {
+      --bg: #1a0533;
+      --calc-bg: #2d0b5a;
+      --display-bg: #0d001f;
+      --neon-pink: #ff2d78;
+      --neon-cyan: #00f5ff;
+      --neon-yellow: #ffe600;
+      --neon-green: #39ff14;
+      --neon-purple: #bf5fff;
+      --btn-op: #ff2d78;
+      --btn-num: #6a0dad;
+      --btn-eq: #39ff14;
+      --btn-clear: #ff6b00;
+      --border-radius: 22px;
+      --shadow-neon: 0 0 16px 4px var(--neon-cyan), 0 0 32px 8px var(--neon-pink);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Fredoka One', cursive;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── starfield ── */
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .star {
+      position: absolute;
+      width: 3px; height: 3px;
+      border-radius: 50%;
+      background: #fff;
+      animation: twinkle var(--dur, 3s) ease-in-out infinite;
+      opacity: 0;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.6); }
+    }
+
+    /* ── floating bubbles ── */
+    .bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+    .bubble {
+      position: absolute;
+      bottom: -80px;
+      border-radius: 50%;
+      opacity: 0.18;
+      animation: floatUp var(--spd, 8s) ease-in infinite;
+      animation-delay: var(--dl, 0s);
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(0) scale(1); opacity: 0.18; }
+      80%  { opacity: 0.12; }
+      100% { transform: translateY(-110vh) scale(0.6); opacity: 0; }
+    }
+
+    /* ── calculator wrapper ── */
+    .calculator {
+      position: relative;
+      z-index: 1;
+      background: var(--calc-bg);
+      border: 3px solid var(--neon-cyan);
+      border-radius: 36px;
+      padding: 28px 24px 28px;
+      box-shadow: 0 0 40px 8px #00f5ff55, 0 0 80px 20px #ff2d7833, inset 0 0 30px #0004;
+      width: 360px;
+      animation: calcEntrance 0.7s cubic-bezier(0.22, 1.5, 0.5, 1) both;
+    }
+    @keyframes calcEntrance {
+      from { transform: scale(0.4) rotate(-10deg); opacity: 0; }
+      to   { transform: scale(1) rotate(0deg);     opacity: 1; }
+    }
+
+    /* ── face / eyes ── */
+    .face {
+      display: flex;
+      justify-content: center;
+      gap: 28px;
+      margin-bottom: 14px;
+      animation: headBob 2.4s ease-in-out infinite;
+    }
+    @keyframes headBob {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-4px); }
+    }
+    .eye {
+      width: 36px; height: 36px;
+      background: #fff;
+      border-radius: 50%;
+      border: 3px solid var(--neon-cyan);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 10px var(--neon-cyan);
+      overflow: hidden;
+      position: relative;
+    }
+    .pupil {
+      width: 16px; height: 16px;
+      background: #1a0533;
+      border-radius: 50%;
+      transition: transform 0.12s ease;
+      position: absolute;
+    }
+    .eye::after {
+      content: '';
+      width: 6px; height: 6px;
+      background: #fff;
+      border-radius: 50%;
+      position: absolute;
+      top: 6px; right: 7px;
+    }
+
+    /* ── brand ── */
+    .brand {
+      text-align: center;
+      font-size: 1.4rem;
+      letter-spacing: 3px;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 10px var(--neon-cyan), 0 0 20px var(--neon-pink);
+      margin-bottom: 18px;
+      animation: brandPulse 1.8s ease-in-out infinite alternate;
+    }
+    @keyframes brandPulse {
+      from { text-shadow: 0 0 8px var(--neon-cyan), 0 0 14px var(--neon-pink); }
+      to   { text-shadow: 0 0 18px var(--neon-cyan), 0 0 36px var(--neon-pink), 0 0 5px #fff; }
+    }
+
+    /* ── display ── */
+    .display-wrap {
+      background: var(--display-bg);
+      border: 2px solid var(--neon-purple);
+      border-radius: 18px;
+      padding: 14px 18px 10px;
+      margin-bottom: 22px;
+      box-shadow: 0 0 16px #bf5fff66, inset 0 0 20px #0008;
+      min-height: 90px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-end;
+      overflow: hidden;
+    }
+    .expression {
+      font-family: 'Nunito', sans-serif;
+      font-size: 0.85rem;
+      color: var(--neon-purple);
+      opacity: 0.7;
+      min-height: 18px;
+      word-break: break-all;
+      text-align: right;
+    }
+    .display {
+      font-family: 'Nunito', sans-serif;
+      font-size: 2.6rem;
+      font-weight: 900;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 10px var(--neon-cyan);
+      word-break: break-all;
+      text-align: right;
+      line-height: 1;
+      transition: transform 0.1s;
+    }
+    .display.pop {
+      animation: displayPop 0.25s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    @keyframes displayPop {
+      0%   { transform: scale(1);    color: var(--neon-cyan); }
+      30%  { transform: scale(1.08); color: var(--neon-yellow); }
+      70%  { transform: scale(0.97); }
+      100% { transform: scale(1);    color: var(--neon-cyan); }
+    }
+    .display.shake {
+      animation: shake 0.35s ease;
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-8px); }
+      40%     { transform: translateX(8px); }
+      60%     { transform: translateX(-5px); }
+      80%     { transform: translateX(5px); }
+    }
+    .display.result-flash {
+      animation: resultFlash 0.5s ease;
+    }
+    @keyframes resultFlash {
+      0%   { color: var(--neon-cyan);  text-shadow: 0 0 10px var(--neon-cyan); }
+      40%  { color: var(--neon-green); text-shadow: 0 0 30px var(--neon-green), 0 0 60px var(--neon-green); }
+      100% { color: var(--neon-cyan);  text-shadow: 0 0 10px var(--neon-cyan); }
+    }
+
+    /* ── grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    /* ── buttons ── */
+    .btn {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.35rem;
+      color: #fff;
+      border: none;
+      border-radius: var(--border-radius);
+      padding: 0;
+      height: 68px;
+      cursor: pointer;
+      position: relative;
+      outline: none;
+      transition: filter 0.15s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* inner face of button */
+    .btn-inner {
+      width: 100%; height: 100%;
+      border-radius: var(--border-radius);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      z-index: 1;
+      transform: translateY(-4px);
+      transition: transform 0.08s ease;
+    }
+    /* bottom shadow layer */
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--border-radius);
+      z-index: 0;
+    }
+
+    /* num buttons */
+    .btn-num { background: #3a006f; }
+    .btn-num::after { background: #1e0040; }
+    .btn-num .btn-inner { background: linear-gradient(145deg, #7b2fff, #4d00a8); box-shadow: 0 0 10px #7b2fff66; }
+
+    /* op buttons */
+    .btn-op { background: #8c0039; }
+    .btn-op::after { background: #500020; }
+    .btn-op .btn-inner { background: linear-gradient(145deg, #ff2d78, #aa0044); box-shadow: 0 0 12px #ff2d7866; }
+
+    /* equals */
+    .btn-eq { background: #007a00; }
+    .btn-eq::after { background: #004000; }
+    .btn-eq .btn-inner { background: linear-gradient(145deg, #39ff14, #008c00); box-shadow: 0 0 14px #39ff1466; color: #003300; }
+
+    /* clear */
+    .btn-clear { background: #803500; }
+    .btn-clear::after { background: #401c00; }
+    .btn-clear .btn-inner { background: linear-gradient(145deg, #ff8c00, #cc5500); box-shadow: 0 0 12px #ff8c0066; }
+
+    /* backspace */
+    .btn-back { background: #004466; }
+    .btn-back::after { background: #002233; }
+    .btn-back .btn-inner { background: linear-gradient(145deg, #00c8ff, #005580); box-shadow: 0 0 10px #00c8ff55; }
+
+    /* percent */
+    .btn-pct { background: #3a006f; }
+    .btn-pct::after { background: #1e0040; }
+    .btn-pct .btn-inner { background: linear-gradient(145deg, #bf5fff, #7a00cc); box-shadow: 0 0 10px #bf5fff55; }
+
+    /* span 2 cols */
+    .span2 { grid-column: span 2; }
+    .span2 .btn-inner { font-size: 1.6rem; }
+
+    /* press state */
+    .btn:active .btn-inner,
+    .btn.pressed .btn-inner { transform: translateY(0px); }
+    .btn:active, .btn.pressed { filter: brightness(1.2); }
+
+    /* press ripple */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      animation: ripple 0.5s linear;
+      background: rgba(255,255,255,0.25);
+      pointer-events: none;
+      z-index: 10;
+    }
+    @keyframes ripple {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* ── particle burst ── */
+    .particle {
+      position: fixed;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 999;
+      animation: particleFly var(--dur, 0.6s) ease-out forwards;
+    }
+    @keyframes particleFly {
+      to {
+        transform: translate(var(--tx), var(--ty)) scale(0);
+        opacity: 0;
+      }
+    }
+
+    /* ── equals glow ring ── */
+    .btn-eq::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: calc(var(--border-radius) + 4px);
+      background: transparent;
+      border: 2px solid var(--neon-green);
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .btn-eq:hover::before { opacity: 0.6; animation: glowRing 1s ease-in-out infinite; }
+    @keyframes glowRing {
+      0%, 100% { box-shadow: 0 0 8px var(--neon-green); }
+      50%       { box-shadow: 0 0 24px var(--neon-green); }
+    }
+
+    /* ── mode indicator ── */
+    .mode-badge {
+      position: absolute;
+      top: -12px; right: 18px;
+      background: var(--neon-pink);
+      color: #fff;
+      font-size: 0.65rem;
+      letter-spacing: 1px;
+      padding: 2px 10px;
+      border-radius: 20px;
+      box-shadow: 0 0 10px var(--neon-pink);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .mode-badge.visible { opacity: 1; }
+
+    /* ── scrollbar ── */
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<div class="bubbles" id="bubbles"></div>
+
+<div class="calculator" id="calc">
+  <div class="mode-badge" id="modeBadge">RESULT</div>
+
+  <!-- cartoon face -->
+  <div class="face" id="face">
+    <div class="eye"><div class="pupil" id="pupilL"></div></div>
+    <div class="eye"><div class="pupil" id="pupilR"></div></div>
+  </div>
+
+  <div class="brand">✦ XARTOONIC ✦</div>
+
+  <div class="display-wrap">
+    <div class="expression" id="expression"></div>
+    <div class="display" id="display">0</div>
+  </div>
+
+  <div class="grid">
+    <!-- row 1 -->
+    <button class="btn btn-clear"  data-action="clear"   ><div class="btn-inner">AC</div></button>
+    <button class="btn btn-back"   data-action="back"    ><div class="btn-inner">⌫</div></button>
+    <button class="btn btn-pct"    data-action="percent" ><div class="btn-inner">%</div></button>
+    <button class="btn btn-op"     data-action="op" data-value="÷"><div class="btn-inner">÷</div></button>
+    <!-- row 2 -->
+    <button class="btn btn-num"    data-action="digit" data-value="7"><div class="btn-inner">7</div></button>
+    <button class="btn btn-num"    data-action="digit" data-value="8"><div class="btn-inner">8</div></button>
+    <button class="btn btn-num"    data-action="digit" data-value="9"><div class="btn-inner">9</div></button>
+    <button class="btn btn-op"     data-action="op" data-value="×"><div class="btn-inner">×</div></button>
+    <!-- row 3 -->
+    <button class="btn btn-num"    data-action="digit" data-value="4"><div class="btn-inner">4</div></button>
+    <button class="btn btn-num"    data-action="digit" data-value="5"><div class="btn-inner">5</div></button>
+    <button class="btn btn-num"    data-action="digit" data-value="6"><div class="btn-inner">6</div></button>
+    <button class="btn btn-op"     data-action="op" data-value="−"><div class="btn-inner">−</div></button>
+    <!-- row 4 -->
+    <button class="btn btn-num"    data-action="digit" data-value="1"><div class="btn-inner">1</div></button>
+    <button class="btn btn-num"    data-action="digit" data-value="2"><div class="btn-inner">2</div></button>
+    <button class="btn btn-num"    data-action="digit" data-value="3"><div class="btn-inner">3</div></button>
+    <button class="btn btn-op"     data-action="op" data-value="+"><div class="btn-inner">+</div></button>
+    <!-- row 5 -->
+    <button class="btn btn-num span2" data-action="digit" data-value="0"><div class="btn-inner">0</div></button>
+    <button class="btn btn-num"    data-action="dot"    ><div class="btn-inner">.</div></button>
+    <button class="btn btn-eq"     data-action="equals" ><div class="btn-inner">=</div></button>
+  </div>
+</div>
+
+<script>
+  /* ─── star field ─── */
+  (function buildStars() {
+    const wrap = document.getElementById('stars');
+    for (let i = 0; i < 120; i++) {
+      const s = document.createElement('div');
+      s.className = 'star';
+      s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${2+Math.random()*4}s;animation-delay:${Math.random()*5}s`;
+      wrap.appendChild(s);
+    }
+  })();
+
+  /* ─── bubbles ─── */
+  (function buildBubbles() {
+    const wrap = document.getElementById('bubbles');
+    const colors = ['#ff2d78','#00f5ff','#bf5fff','#39ff14','#ffe600'];
+    for (let i = 0; i < 18; i++) {
+      const b = document.createElement('div');
+      const sz = 30 + Math.random() * 80;
+      b.className = 'bubble';
+      b.style.cssText = `left:${Math.random()*100}%;width:${sz}px;height:${sz}px;background:${colors[i%colors.length]};--spd:${7+Math.random()*10}s;--dl:${Math.random()*12}s`;
+      wrap.appendChild(b);
+    }
+  })();
+
+  /* ─── eye tracking ─── */
+  (function eyeTrack() {
+    const pL = document.getElementById('pupilL');
+    const pR = document.getElementById('pupilR');
+    document.addEventListener('mousemove', e => {
+      [pL, pR].forEach(p => {
+        const eye = p.parentElement.getBoundingClientRect();
+        const cx = eye.left + eye.width / 2;
+        const cy = eye.top  + eye.height / 2;
+        const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
+        const r = 8;
+        p.style.transform = `translate(${Math.cos(angle)*r}px, ${Math.sin(angle)*r}px)`;
+      });
+    });
+  })();
+
+  /* ─── calculator logic ─── */
+  const display    = document.getElementById('display');
+  const expression = document.getElementById('expression');
+  const modeBadge  = document.getElementById('modeBadge');
+
+  let current   = '0';
+  let stored    = null;
+  let operator  = null;
+  let justEvaled = false;
+
+  const MAX_DIGITS = 12;
+
+  function setDisplay(val, anim) {
+    display.classList.remove('pop', 'shake', 'result-flash');
+    void display.offsetWidth; // reflow
+    if (anim) display.classList.add(anim);
+    display.textContent = val;
+  }
+
+  function formatNum(n) {
+    if (!isFinite(n)) return n > 0 ? '∞' : n < 0 ? '-∞' : 'Error';
+    if (isNaN(n)) return 'Error';
+    const s = parseFloat(n.toPrecision(10)).toString();
+    return s.length > MAX_DIGITS ? parseFloat(n.toPrecision(8)).toString() : s;
+  }
+
+  function compute(a, op, b) {
+    a = parseFloat(a); b = parseFloat(b);
+    switch (op) {
+      case '+': return a + b;
+      case '−': return a - b;
+      case '×': return a * b;
+      case '÷': return b === 0 ? NaN : a / b;
+    }
+  }
+
+  function handleAction(action, value) {
+    switch (action) {
+      case 'digit':
+        if (justEvaled) { current = value === '0' ? '0' : value; justEvaled = false; }
+        else if (current === '0' || current === '-0') current = value;
+        else if (current.replace('-','').length < MAX_DIGITS) current += value;
+        setDisplay(current, 'pop');
+        break;
+
+      case 'dot':
+        if (justEvaled) { current = '0.'; justEvaled = false; }
+        else if (!current.includes('.')) current += '.';
+        setDisplay(current, 'pop');
+        break;
+
+      case 'op':
+        if (operator && !justEvaled) {
+          const res = compute(stored, operator, current);
+          if (isNaN(res)) { setDisplay('Error', 'shake'); resetAll(); return; }
+          stored = formatNum(res);
+          setDisplay(stored, 'pop');
+        } else {
+          stored = current;
+        }
+        operator = value;
+        expression.textContent = `${stored} ${operator}`;
+        justEvaled = false;
+        current = '0';
+        break;
+
+      case 'equals':
+        if (!operator) return;
+        const res = compute(stored, operator, current);
+        expression.textContent = `${stored} ${operator} ${current} =`;
+        if (isNaN(res) || !isFinite(res)) {
+          setDisplay(isNaN(res) ? 'Error' : (res > 0 ? '∞' : '-∞'), 'shake');
+          resetAll(); return;
+        }
+        stored = null;
+        const fRes = formatNum(res);
+        current = fRes;
+        setDisplay(fRes, 'result-flash');
+        operator = null;
+        justEvaled = true;
+        flashBadge('RESULT');
+        burstParticles();
+        break;
+
+      case 'percent':
+        current = formatNum(parseFloat(current) / 100);
+        setDisplay(current, 'pop');
+        break;
+
+      case 'back':
+        if (current.length > 1) current = current.slice(0,-1);
+        else current = '0';
+        setDisplay(current, 'pop');
+        break;
+
+      case 'clear':
+        resetAll();
+        setDisplay('0', 'pop');
+        expression.textContent = '';
+        break;
+    }
+  }
+
+  function resetAll() {
+    current = '0'; stored = null; operator = null; justEvaled = false;
+  }
+
+  function flashBadge(text) {
+    modeBadge.textContent = text;
+    modeBadge.classList.add('visible');
+    clearTimeout(modeBadge._t);
+    modeBadge._t = setTimeout(() => modeBadge.classList.remove('visible'), 1400);
+  }
+
+  /* ─── particle burst on = ─── */
+  const COLORS_P = ['#ff2d78','#00f5ff','#ffe600','#39ff14','#bf5fff','#ff8c00'];
+  function burstParticles() {
+    const eq = document.querySelector('.btn-eq');
+    const r  = eq.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top  + r.height / 2;
+    for (let i = 0; i < 22; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const angle = Math.random() * Math.PI * 2;
+      const dist  = 60 + Math.random() * 100;
+      p.style.cssText = `
+        left:${cx}px;top:${cy}px;
+        background:${COLORS_P[Math.floor(Math.random()*COLORS_P.length)]};
+        box-shadow:0 0 6px currentColor;
+        --tx:${Math.cos(angle)*dist}px;
+        --ty:${Math.sin(angle)*dist}px;
+        --dur:${0.5+Math.random()*0.4}s;
+        animation-delay:${Math.random()*0.1}s;
+      `;
+      document.body.appendChild(p);
+      p.addEventListener('animationend', () => p.remove());
+    }
+  }
+
+  /* ─── ripple on button ─── */
+  function addRipple(btn, e) {
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    const rect = btn.getBoundingClientRect();
+    const sz = Math.max(rect.width, rect.height) * 1.5;
+    r.style.cssText = `width:${sz}px;height:${sz}px;left:${e.clientX-rect.left-sz/2}px;top:${e.clientY-rect.top-sz/2}px`;
+    btn.querySelector('.btn-inner').appendChild(r);
+    r.addEventListener('animationend', () => r.remove());
+  }
+
+  /* ─── button events ─── */
+  document.querySelectorAll('.btn').forEach(btn => {
+    btn.addEventListener('pointerdown', e => {
+      btn.classList.add('pressed');
+      addRipple(btn, e);
+    });
+    btn.addEventListener('pointerup',   () => btn.classList.remove('pressed'));
+    btn.addEventListener('pointerleave',() => btn.classList.remove('pressed'));
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.action;
+      const value  = btn.dataset.value;
+      handleAction(action, value);
+    });
+  });
+
+  /* ─── keyboard support ─── */
+  document.addEventListener('keydown', e => {
+    const key = e.key;
+    if (key >= '0' && key <= '9') handleAction('digit', key);
+    else if (key === '.') handleAction('dot');
+    else if (key === '+') handleAction('op', '+');
+    else if (key === '-') handleAction('op', '−');
+    else if (key === '*') handleAction('op', '×');
+    else if (key === '/') { e.preventDefault(); handleAction('op', '÷'); }
+    else if (key === '%') handleAction('percent');
+    else if (key === 'Enter' || key === '=') handleAction('equals');
+    else if (key === 'Backspace') handleAction('back');
+    else if (key === 'Escape') handleAction('clear');
+  });
+
+  /* ─── idle eye blink ─── */
+  (function blink() {
+    const eyes = document.querySelectorAll('.eye');
+    setInterval(() => {
+      eyes.forEach(e => {
+        e.style.transform = 'scaleY(0.1)';
+        setTimeout(() => e.style.transform = '', 100);
+      });
+    }, 3200 + Math.random() * 2000);
+  })();
+
+  /* ─── calc wiggle on hover ─── */
+  const calc = document.getElementById('calc');
+  calc.addEventListener('mouseenter', () => {
+    calc.style.transform = 'rotate(-1.5deg) scale(1.01)';
+    calc.style.transition = 'transform 0.2s ease';
+  });
+  calc.addEventListener('mouseleave', () => {
+    calc.style.transform = '';
+  });
+</script>
+</body>
+</html>
